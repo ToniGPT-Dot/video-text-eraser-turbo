@@ -11,7 +11,29 @@ On an eight-second synthetic 720p test, Turbo V5 processed all 240 frames in **6
 
 ![Four-way subtitle removal comparison](docs/benchmark/comparison.jpg)
 
-For dependencies and the other processing modes, see the upstream documentation below.
+## Try Turbo V5 on Apple Silicon
+
+Use a native ARM64 Python 3.12 environment and make sure `ffmpeg` is on your PATH. With Homebrew, you can get both with `brew install python@3.12 ffmpeg`.
+
+```sh
+git clone https://github.com/ToniGPT-Dot/video-text-eraser-turbo.git
+cd video-text-eraser-turbo
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt torch torchvision paddlepaddle
+```
+
+From the repository folder, process the included eight-second clip:
+
+```sh
+PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python -m backend.main \
+  -i docs/benchmark/subtitled-input.mp4 -o turbo-demo.mp4 \
+  --inpaint-mode sttn-auto -c 610 665 350 930
+```
+
+Open `turbo-demo.mp4` to see the result. For the desktop interface, launch `PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python gui.py` from the same folder. The first launch follows the upstream language default. Select English in the settings to see the **STTN Hybrid V5** label.
+
+For your own footage, select one narrow subtitle strip. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues) with your Mac model, macOS version, clip resolution and selected mode.
 
 ## Upstream documentation
 
