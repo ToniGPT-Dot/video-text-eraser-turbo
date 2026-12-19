@@ -19,6 +19,8 @@ run the Turbo regression tests from the repository root:
 .venv/bin/python -m unittest discover -s tests -p 'test_turbo_*.py' -v
 ```
 
+GitHub Actions runs the Turbo regression tests automatically. The complete inherited suite, lint, and type checks are available from the CI workflow's manual **Run workflow** option with **full_audit** enabled.
+
 For changes to the hybrid algorithm, render the benchmark to check frame count,
 the selected region and the reconstructed background.
 

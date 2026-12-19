@@ -11,7 +11,7 @@ Across two reproducible 720p CPU benchmarks on a MacBook Pro M4, Turbo V5 ran **
 | Scrolling landscape | 3.32× as fast | 10% lower |
 | Moving foreground and hard cut | 1.38× as fast | 28% lower |
 
-Both versions can leave visible traces when an object moves through the subtitle area. Speed and quality vary with the footage. The [benchmark method and data](docs/benchmark/README.md) include both cases and their clean references.
+Both versions can leave visible traces when an object moves through the subtitle area. Speed and quality vary with the footage. The [benchmark method and data](docs/benchmark/README.md) include both cases and their clean references. A separate [desktop MPS test](docs/benchmark/MPS.md) verifies that the app exported all 60 frames and preserved the audio track on an M4.
 
 ![Four-way subtitle removal comparison](docs/benchmark/comparison.jpg)
 
@@ -43,7 +43,7 @@ For your own footage, select one subtitle strip no taller than 28% of the frame.
 
 ## Maintenance and roadmap
 
-Turbo V5 is actively developed. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes a reference filter that prevents some color carryover across cuts, audio-preserving MP4 export, and a demo check that validates every frame.
+Turbo V5 is actively developed. [GitHub Actions](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/actions/workflows/ci.yml) runs the Turbo regression tests on pushes and pull requests to `main`. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes a reference filter that prevents some color carryover across cuts, audio-preserving MP4 export, and a demo check that validates every frame.
 
 The next priorities are:
 
