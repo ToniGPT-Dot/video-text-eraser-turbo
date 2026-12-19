@@ -1,19 +1,21 @@
 # Video Text Eraser Turbo V5
 
-Turbo V5 is a fork of [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser), built on [YaoFANGUK/video-subtitle-remover](https://github.com/YaoFANGUK/video-subtitle-remover) and distributed under the upstream [Apache 2.0 license](LICENSE).
+**Remove burned-in subtitles locally on Apple Silicon.** Turbo V5 recovers visible background detail from nearby frames and uses STTN to fill areas that remain covered.
 
-The hybrid mode tracks motion to reuse visible background where possible and falls back to STTN when reconstruction needs it. In the desktop app, choose STTN Hybrid V5 and select a single subtitle strip no taller than 28% of the frame. The CLI uses the same mode with `--inpaint-mode sttn-auto` and a matching `-c` region.
+[Try the included demo](#try-turbo-v5-on-apple-silicon) · [Watch the landscape comparison](docs/benchmark/upstream-vs-turbo-v5.mp4) · [Watch the motion comparison](docs/benchmark/motion-comparison.mp4)
 
-| CPU benchmark on a MacBook Pro M4 | Speed vs. original | Subtitle-region error |
+Across two reproducible 720p CPU benchmarks on a MacBook Pro M4, Turbo V5 ran **2.26× as fast overall** and produced **lower subtitle-region error in 302 of 330 captioned frames (92%)**.
+
+| Scene | Speed vs. original | Average subtitle-region error |
 | --- | ---: | ---: |
-| Scrolling landscape | 2.84× as fast | 10% lower |
-| Moving foreground and hard cut | 1.38× as fast | 7% higher |
+| Scrolling landscape | 3.32× as fast | 10% lower |
+| Moving foreground and hard cut | 1.38× as fast | 28% lower |
 
-The benchmark uses two synthetic 720p clips with matching clean reference videos. Actual speed and restoration quality depend on the scene.
-
-[Landscape comparison](docs/benchmark/upstream-vs-turbo-v5.mp4) · [Motion comparison](docs/benchmark/motion-comparison.mp4) · [Benchmark method and data](docs/benchmark/README.md)
+Both versions can leave visible traces when an object moves through the subtitle area. Speed and quality vary with the footage. The [benchmark method and data](docs/benchmark/README.md) include both cases and their clean references.
 
 ![Four-way subtitle removal comparison](docs/benchmark/comparison.jpg)
+
+Turbo V5 is an Apache 2.0 fork of [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser), which builds on [YaoFANGUK/video-subtitle-remover](https://github.com/YaoFANGUK/video-subtitle-remover). See the [license](LICENSE).
 
 ## Try Turbo V5 on Apple Silicon
 
@@ -37,15 +39,15 @@ Open `turbo-demo.mp4` to see the result. The demo checks the output dimensions, 
 
 For the desktop interface, launch `PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python gui.py` from the same folder. Select English in the settings to see the **STTN Hybrid V5** label.
 
-For your own footage, select one narrow subtitle strip. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose) with your Mac model, macOS version, clip resolution and selected mode.
+For your own footage, select one subtitle strip no taller than 28% of the frame. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose) with your Mac model, macOS version, clip resolution and selected mode.
 
 ## Maintenance and roadmap
 
-Turbo V5 is actively developed. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes audio-preserving MP4 export, a check that validates every frame of the demo, and regression tests for FFmpeg failures.
+Turbo V5 is actively developed. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes a reference filter that prevents some color carryover across cuts, audio-preserving MP4 export, and a demo check that validates every frame.
 
 The next priorities are:
 
-- Aim to match or beat the original's error on the moving-foreground fixture. Record the updated quality and throughput on both clips with every change to the reconstruction pipeline.
+- Expand the benchmark to more cut types, subtitle styles, and foreground occlusion. Track both error and throughput as the reconstruction improves.
 - Compare CPU and MPS with the same clips and settings, then add independently reproduced results from other Apple Silicon models as testers report them.
 - Verify installation in a clean environment and use first-run reports to improve the setup instructions.
 

@@ -12,11 +12,11 @@ For quality problems, a frame number and a short description of the nearby
 motion or cut help narrow down the cause. The test corpus is synthetic so
 anyone can reproduce the results.
 
-Keep pull requests scoped to a problem you can reproduce. For changes to export,
-run the regression tests from the repository root:
+Keep pull requests scoped to a problem you can reproduce. For changes to export or reference selection,
+run the Turbo regression tests from the repository root:
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -p test_turbo_export.py -v
+.venv/bin/python -m unittest discover -s tests -p 'test_turbo_*.py' -v
 ```
 
 For changes to the hybrid algorithm, render the benchmark to check frame count,
