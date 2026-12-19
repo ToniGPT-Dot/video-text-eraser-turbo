@@ -1,13 +1,15 @@
 {
   "wall_seconds": {
     "base": 172.52,
-    "v5": 60.67
+    "v5": 52.04
   },
   "processing_fps": {
     "base": 1.3911430558775792,
-    "v5": 3.9558266029339046
+    "v5": 4.611837048424289
   },
-  "speedup": 2.8435800230756554,
+  "speedup": 3.3151421983089935,
+  "captioned_frames": 222,
+  "turbo_lower_error_frames": 195,
   "region_rgb_mae": {
     "subtitled-input": 36.76174936692177,
     "base": 3.935335084300602,

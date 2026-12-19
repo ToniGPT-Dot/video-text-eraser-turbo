@@ -35,6 +35,7 @@ writer = subprocess.Popen([
     "-movflags", "+faststart", str(folder / output),
 ], stdin=subprocess.PIPE)
 errors = {name: 0.0 for name in (names[0], base, turbo)}
+turbo_lower_error_frames = 0
 font = cv2.FONT_HERSHEY_DUPLEX
 
 def title(canvas, label, xy, size):
@@ -50,9 +51,14 @@ try:
             frames.append(frame)
         if frame_index < caption_end:
             clean = frames[1][610:665, 350:930].astype(np.int16)
-            for name, frame in zip(names, frames):
-                if name in errors:
-                    errors[name] += np.abs(frame[610:665, 350:930].astype(np.int16) - clean).mean()
+            frame_errors = {
+                name: np.abs(frame[610:665, 350:930].astype(np.int16) - clean).mean()
+                for name, frame in zip(names, frames)
+                if name in errors
+            }
+            for name, error in frame_errors.items():
+                errors[name] += error
+            turbo_lower_error_frames += frame_errors[turbo] < frame_errors[base]
 
         canvas = np.full((838, 1280, 3), (35, 29, 22), dtype=np.uint8)
         title(canvas, "Video Text Eraser Turbo V5  |  Same clip, same region", (16, 29), 0.75)
@@ -78,5 +84,7 @@ print(json.dumps({
     "wall_seconds": trials,
     "processing_fps": {name: frame_count / seconds for name, seconds in trials.items()},
     "speedup": trials[base] / trials[turbo],
+    "captioned_frames": caption_end,
+    "turbo_lower_error_frames": int(turbo_lower_error_frames),
     "region_rgb_mae": {name: error / caption_end for name, error in errors.items()},
 }, indent=2))

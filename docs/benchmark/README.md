@@ -4,10 +4,12 @@ The clips are synthetic. Each comparison video shows the same four views: the su
 
 | Scene | Frames | Original | Turbo V5 | Speedup | RGB MAE, original → V5 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Scrolling landscape](upstream-vs-turbo-v5.mp4) | 240 | 172.52 s | 60.67 s | 2.84× | 3.94 → 3.54 |
-| [Moving foreground and hard cut](motion-comparison.mp4) | 120 | 86.45 s | 62.85 s | 1.38× | 6.94 → 7.41 |
+| [Scrolling landscape](upstream-vs-turbo-v5.mp4) | 240 | 172.52 s | 52.04 s | 3.32× | 3.94 → 3.54 |
+| [Moving foreground and hard cut](motion-comparison.mp4) | 120 | 86.45 s | 62.58 s | 1.38× | 6.94 → 4.97 |
 
-The Turbo pipeline reduced subtitle-region error by about 10% on the scrolling landscape. On the moving foreground and hard cut, it ran faster with about 7% higher region error. Inspect motion edges and cuts when evaluating a new clip.
+Over both clips, total processing time fell from **258.97 s to 114.62 s (2.26× as fast)**. Turbo V5 had lower subtitle-region error on **195 of 222** captioned landscape frames and **107 of 108** captioned motion frames, for **302 of 330 frames overall (92%)**. Weighting each captioned frame equally, combined mean RGB error went from **4.92 to 4.01**.
+
+Both versions can leave traces when the foreground crosses the subtitles. The new reference filter reduced the motion-case error from 7.41 in the initial Turbo implementation to 4.97 in this preview by rejecting background samples with a conflicting color cast. This removed visible color carryover before the cut in this fixture. Some marks remain near the moving object after the cut. The pixel score covers only these two scenes.
 
 Each time is one end-to-end CPU run on a MacBook Pro M4. Both apps used the same clip, 1280 × 720 at 30 fps, FFmpeg 8.1 and the same rectangle (`610 665 350 930`, in `ymin ymax xmin xmax` order). Both commands used `sttn-auto`; the fork uses its hybrid pipeline for a narrow selection in that mode. The comparison is against the installed Video Text Eraser 1.4.0 baseline. PyTorch MPS was unavailable in the test session. Wall time includes startup, decoding, processing and export. Every export contains all the expected frames.
 

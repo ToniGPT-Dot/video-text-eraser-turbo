@@ -1,16 +1,18 @@
 {
   "wall_seconds": {
     "motion-base": 86.45,
-    "motion-v5": 62.85
+    "motion-v5": 62.58
   },
   "processing_fps": {
     "motion-base": 1.3880855986119143,
-    "motion-v5": 1.909307875894988
+    "motion-v5": 1.9175455417066156
   },
-  "speedup": 1.375497215592681,
+  "speedup": 1.3814317673378076,
+  "captioned_frames": 108,
+  "turbo_lower_error_frames": 107,
   "region_rgb_mae": {
     "motion-input": 39.59542958318821,
     "motion-base": 6.94041323193622,
-    "motion-v5": 7.412928712411473
+    "motion-v5": 4.968190622702117
   }
 }
