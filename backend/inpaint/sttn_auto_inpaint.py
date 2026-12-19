@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """Whole-video inpainting with STTN, no per-frame subtitle detection (auto mode).
 
 The user-selected area is treated as the hole for every frame; the
@@ -51,6 +52,9 @@ class STTNInpaint:
         self.model = InpaintGenerator().to(self.device)
         self.model.load_state_dict(torch.load(model_path, map_location="cpu")["netG"])
         self.model.eval()
+        self.use_metal=self.device.type=="mps"
+        if self.use_metal:
+            self.model.to(memory_format=torch.channels_last)
         self.model_input_width = _MODEL_INPUT_WIDTH
         self.model_input_height = _MODEL_INPUT_HEIGHT
         self.neighbor_stride = config.sttnNeighborStride.value
@@ -110,23 +114,32 @@ class STTNInpaint:
         predictions are averaged 50/50 for temporal smoothness.
         """
         frame_length = len(frames)
-        feats = (_to_tensors(frames).unsqueeze(0) * 2 - 1).to(self.device)
+        feats = torch.from_numpy(np.stack(frames)[:,:,:,::-1].copy()).permute(0,3,1,2).contiguous().to(self.device).float().div_(255).mul_(2).sub_(1).unsqueeze(0)
 
         completed: List[Optional[np.ndarray]] = [None] * frame_length
-        with torch.no_grad():
+        if self.use_metal:
+            feats=feats[0].contiguous(memory_format=torch.channels_last).unsqueeze(0)
+        with torch.inference_mode():
             feats = self.model.encoder(
                 feats.view(frame_length, 3, self.model_input_height, self.model_input_width)
             )
             _, channels, feat_h, feat_w = feats.size()
             feats = feats.view(1, frame_length, channels, feat_h, feat_w)
 
+            previous_ids=None
             for f in range(0, frame_length, self.neighbor_stride):
                 neighbor_ids = list(
                     range(max(0, f - self.neighbor_stride),
                           min(frame_length, f + self.neighbor_stride + 1))
                 )
+                # Adjacent full-coverage windows can be identical.
+                if neighbor_ids==previous_ids:continue
+                previous_ids=neighbor_ids
                 ref_ids = self._reference_frame_ids(neighbor_ids, frame_length)
-                pred_feat = self.model.infer(feats[0, neighbor_ids + ref_ids, :, :, :])
+                ids=neighbor_ids+ref_ids
+                active=feats[0] if ids==list(range(frame_length)) else feats[0,ids,:,:,:]
+                if self.use_metal:active=active.contiguous(memory_format=torch.channels_last)
+                pred_feat=self.model.infer(active)
                 pred_img = torch.tanh(self.model.decoder(pred_feat[: len(neighbor_ids)]))
                 pred_img = ((pred_img + 1) / 2).cpu().permute(0, 2, 3, 1).numpy() * 255
 
@@ -230,7 +243,7 @@ class STTNAutoInpaint:
                     prefetcher, writer, mask, bands, start_f, end_f,
                     info, ab_sections, input_sub_remover, tbar,
                 )
-                gc.collect()
+                if chunk%8==7: gc.collect()
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
                 if reached_eof:
@@ -285,10 +298,11 @@ class STTNAutoInpaint:
             for k in range(len(bands))
         }
 
-        for j, frame in enumerate(frames_hr):
+        def prepare(j):
+            frame=frames_hr[j]
             preview_original = (
                 frame.copy()
-                if sub_remover is not None and sub_remover.gui_mode
+                if sub_remover is not None and sub_remover.gui_mode and j%6==0
                 else None
             )
             if bands and j in inpainted_index:
@@ -303,10 +317,16 @@ class STTNAutoInpaint:
                     frame[ymin:ymax, :, :] = composite_band(
                         frame[ymin:ymax, :, :], restored, mask[ymin:ymax, :]
                     )
-            writer.write(frame)
-            if sub_remover is not None:
-                if tbar is not None:
-                    sub_remover.update_progress(tbar, increment=1)
-                if preview_original is not None:
-                    sub_remover.update_preview_with_comp(preview_original, frame)
+            return frame,preview_original
+
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as executor:
+            ready=executor.map(prepare,range(len(frames_hr)))
+            for frame,preview_original in ready:
+                writer.write(frame)
+                if sub_remover is not None:
+                    if tbar is not None:
+                        sub_remover.update_progress(tbar, increment=1)
+                    if preview_original is not None:
+                        sub_remover.update_preview_with_comp(preview_original, frame)
         return reached_eof

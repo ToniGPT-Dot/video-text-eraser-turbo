@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """Single-frame inpainting with LaMa (TorchScript big-lama checkpoint).
 
 LaMa has no temporal awareness: each frame is restored independently. That
@@ -13,7 +14,7 @@ import torch
 from PIL import Image
 
 from backend.inpaint.utils.lama_util import get_image, pad_img_to_modulo, prepare_img_and_mask
-from backend.tools.inpaint_tools import composite_run_pde, get_inpaint_area_by_mask
+from backend.tools.inpaint_tools import composite_band, get_inpaint_area_by_mask
 
 # LaMa's convolutional stack requires inputs padded to a multiple of 8.
 _PAD_MODULO = 8
@@ -107,23 +108,27 @@ class LamaInpaint:
         if not bands:
             return frames
 
+        cols=np.flatnonzero(input_mask.any(axis=0))
+        if not len(cols): return frames
+        left=max(0,(int(cols[0])-112)//32*32)
+        right=min(frame_width,(int(cols[-1])+144)//32*32)
         restored_bands = {}
         for k, (ymin, ymax, _, _) in enumerate(bands):
-            cropped_frames = [frame[ymin:ymax, :, :] for frame in frames]
-            cropped_masks = [mask[ymin:ymax, :, :]] * len(frames)
+            cropped_frames = [frame[ymin:ymax, left:right, :] for frame in frames]
+            cropped_masks = [mask[ymin:ymax, left:right, :]] * len(frames)
             restored_bands[k] = self._inpaint_batch(cropped_frames, cropped_masks)
             del cropped_frames, cropped_masks
-            gc.collect()
+
 
         for k, (ymin, ymax, _, _) in enumerate(bands):
-            box = mask[ymin:ymax, :, :]
-            orig_bands = [frame[ymin:ymax, :, :].copy() for frame in frames]
+            box = mask[ymin:ymax, left:right, :]
+            orig_bands = [frame[ymin:ymax, left:right, :].copy() for frame in frames]
             model_fills = [restored_bands[k][j] for j in range(len(frames))]
             # LaMa is single-frame and flickers on its own, so lean harder on the
             # temporally-fused Navier-Stokes real-background fill.
-            out_bands = composite_run_pde(orig_bands, model_fills, box, _PDE_WEIGHT)
+            out_bands = [composite_band(o,m,box,feather=4) for o,m in zip(orig_bands,model_fills)]
             for j, frame in enumerate(frames):
-                frame[ymin:ymax, :, :] = out_bands[j]
+                frame[ymin:ymax, left:right, :] = out_bands[j]
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
