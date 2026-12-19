@@ -58,12 +58,8 @@ class FFmpegVideoWriter:
 
     def __init__(self, output_path, fps, size):
         w, h = size
-        import platform,shutil
-        binary=None
-        if platform.system()=="Darwin" and platform.machine()=="arm64":
-            binary=shutil.which("ffmpeg")
         cmd = [
-            binary or FFmpegCLI.instance().ffmpeg_path,
+            FFmpegCLI.instance().ffmpeg_path,
             '-y',
             '-f', 'rawvideo',
             '-vcodec', 'rawvideo',
@@ -104,10 +100,17 @@ class FFmpegVideoWriter:
         except BrokenPipeError:
             pass
         try:
-            if self._process.wait(timeout=600): raise RuntimeError("FFmpeg export failed")
-        except subprocess.TimeoutExpired:
+            return_code = self._process.wait(timeout=600)
+        except subprocess.TimeoutExpired as error:
             self._process.terminate()
-            self._process.wait(timeout=5)
+            try:
+                self._process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
+                self._process.wait()
+            raise RuntimeError("FFmpeg did not finish encoding in time") from error
+        if return_code:
+            raise RuntimeError(f"FFmpeg encoding failed with status {return_code}")
 
 
 def make_video_writer(output_path, fps, size):

@@ -1,9 +1,8 @@
 # Modified for the Video Text Eraser Turbo V5 fork.
 """Locates a working FFmpeg binary for the current platform.
 
-Resolution order: a binary that actually runs on this machine wins —
-the bundled one first, then PATH, then the imageio-ffmpeg wheel. The bundled
-macOS binary is x86-64 only, so Apple Silicon machines rely on the fallbacks.
+Use a working FFmpeg binary. On Apple Silicon prefer a PATH installation
+over the bundled Intel binary, even when Rosetta can run the latter.
 """
 
 import os
@@ -47,12 +46,16 @@ class FFmpegCLI:
 
     @cached_property
     def ffmpeg_path(self) -> str:
+        on_path = shutil.which("ffmpeg")
+        prefer_path = platform.system() == "Darwin" and platform.machine() == "arm64"
+        if prefer_path and on_path and _runs(on_path):
+            return on_path
+
         bundled = self._bundled_path()
         if _runs(bundled):
             return bundled
 
-        on_path = shutil.which("ffmpeg")
-        if on_path and _runs(on_path):
+        if not prefer_path and on_path and _runs(on_path):
             return on_path
 
         try:
@@ -78,6 +81,6 @@ class FFmpegCLI:
             binary = os.path.join(BASE_DIR, "ffmpeg", "linux_x64", "ffmpeg")
         else:
             binary = os.path.join(BASE_DIR, "ffmpeg", "macos", "ffmpeg")
-        if os.path.exists(binary) and not os.access(binary,os.X_OK):
+        if os.path.exists(binary) and not os.access(binary, os.X_OK):
             os.chmod(binary, os.stat(binary).st_mode | stat.S_IXUSR)
         return binary
