@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 # -*- coding: utf-8 -*-
 """
 @Author  : Fang Yao（原作者） / 改写：Jason Eric
@@ -34,7 +35,7 @@ class SubtitleExtractorGUI(FluentWindow):
  
         # 设置窗口图标
         self.setWindowIcon(QtGui.QIcon("design/vsr.ico"))
-        self.setWindowTitle(tr['SubtitleExtractorGUI']['Title'] + " v" + VERSION)
+        self.setWindowTitle(tr['SubtitleExtractorGUI']['Title'] + " v" + VERSION + " · M4 Turbo V5")
         # 创建界面布局
         self._create_layout()
         self._connectSignalToSlot()
@@ -162,6 +163,7 @@ if __name__ == '__main__':
     # 先设置透明, 再显示, 否则会有闪烁的效果
     window.setWindowOpacity(0.0)
     window.show()
+    print("M4 V5 ready",window.windowTitle(),config.inpaintMode.value,flush=True)
     window.load_window_position()
     # 使用动画效果逐渐显示窗口
     animation = QtCore.QPropertyAnimation(window, b"windowOpacity")

@@ -1,4 +1,19 @@
-# Video Text Eraser
+# Video Text Eraser Turbo V5
+
+Turbo V5 is a fork of [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser), built on [YaoFANGUK/video-subtitle-remover](https://github.com/YaoFANGUK/video-subtitle-remover) and distributed under the upstream [Apache 2.0 license](LICENSE).
+
+The hybrid mode tracks motion to reuse visible background where possible and falls back to STTN when reconstruction needs it. In the desktop app, choose STTN Hybrid V5 and select a single subtitle strip no taller than 28% of the frame. The CLI uses the same mode with `--inpaint-mode sttn-auto` and a matching `-c` region.
+
+On an eight-second synthetic 720p test, Turbo V5 processed all 240 frames in **60.67 s** versus **172.52 s** for the installed original (**2.84× as fast**). The subtitle-region error against the clean reference was about **10% lower**. Both runs used CPU on a MacBook Pro M4.
+
+[Watch the side-by-side video](docs/benchmark/upstream-vs-turbo-v5.mp4) · [Benchmark results and reproduction steps](docs/benchmark/README.md)
+
+
+![Four-way subtitle removal comparison](docs/benchmark/comparison.jpg)
+
+For dependencies and the other processing modes, see the upstream documentation below.
+
+## Upstream documentation
 
 [![CI](https://github.com/sueun-dev/video-text-eraser/actions/workflows/ci.yml/badge.svg)](https://github.com/sueun-dev/video-text-eraser/actions/workflows/ci.yml)
 
