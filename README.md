@@ -4,10 +4,14 @@ Turbo V5 is a fork of [sueun-dev/video-text-eraser](https://github.com/sueun-dev
 
 The hybrid mode tracks motion to reuse visible background where possible and falls back to STTN when reconstruction needs it. In the desktop app, choose STTN Hybrid V5 and select a single subtitle strip no taller than 28% of the frame. The CLI uses the same mode with `--inpaint-mode sttn-auto` and a matching `-c` region.
 
-On an eight-second synthetic 720p test, Turbo V5 processed all 240 frames in **60.67 s** versus **172.52 s** for the installed original (**2.84× as fast**). The subtitle-region error against the clean reference was about **10% lower**. Both runs used CPU on a MacBook Pro M4.
+| CPU benchmark on a MacBook Pro M4 | Speed vs. original | Subtitle-region error |
+| --- | ---: | ---: |
+| Scrolling landscape | 2.84× as fast | 10% lower |
+| Moving foreground and hard cut | 1.38× as fast | 7% higher |
 
-[Watch the side-by-side video](docs/benchmark/upstream-vs-turbo-v5.mp4) · [Benchmark results and reproduction steps](docs/benchmark/README.md)
+The benchmark uses two synthetic 720p clips with matching clean reference videos. Actual speed and restoration quality depend on the scene.
 
+[Landscape comparison](docs/benchmark/upstream-vs-turbo-v5.mp4) · [Motion comparison](docs/benchmark/motion-comparison.mp4) · [Benchmark method and data](docs/benchmark/README.md)
 
 ![Four-way subtitle removal comparison](docs/benchmark/comparison.jpg)
 
@@ -23,17 +27,29 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt torch torchvision paddlepaddle
 ```
 
-From the repository folder, process the included eight-second clip:
+From the repository folder, process the included eight-second clip and check the export in one command:
 
 ```sh
-PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python -m backend.main \
-  -i docs/benchmark/subtitled-input.mp4 -o turbo-demo.mp4 \
-  --inpaint-mode sttn-auto -c 610 665 350 930
+.venv/bin/python docs/benchmark/try_demo.py
 ```
 
-Open `turbo-demo.mp4` to see the result. For the desktop interface, launch `PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python gui.py` from the same folder. The first launch follows the upstream language default. Select English in the settings to see the **STTN Hybrid V5** label.
+Open `turbo-demo.mp4` to see the result. The demo checks the output dimensions, frame rate and all 240 frames, then prints the backend and the end-to-end processing time. Use `--output` to choose another filename. See the [reproduction guide](docs/benchmark/README.md) for the underlying CLI commands.
 
-For your own footage, select one narrow subtitle strip. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues) with your Mac model, macOS version, clip resolution and selected mode.
+For the desktop interface, launch `PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python gui.py` from the same folder. Select English in the settings to see the **STTN Hybrid V5** label.
+
+For your own footage, select one narrow subtitle strip. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose) with your Mac model, macOS version, clip resolution and selected mode.
+
+## Maintenance and roadmap
+
+Turbo V5 is actively developed. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes audio-preserving MP4 export, a check that validates every frame of the demo, and regression tests for FFmpeg failures.
+
+The next priorities are:
+
+- Aim to match or beat the original's error on the moving-foreground fixture. Record the updated quality and throughput on both clips with every change to the reconstruction pipeline.
+- Compare CPU and MPS with the same clips and settings, then add independently reproduced results from other Apple Silicon models as testers report them.
+- Verify installation in a clean environment and use first-run reports to improve the setup instructions.
+
+[Contributing and running the tests](CONTRIBUTING.md) · [Share a test run or report a bug](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose)
 
 ## Upstream documentation
 
