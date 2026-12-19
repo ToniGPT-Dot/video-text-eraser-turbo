@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 from PySide6 import QtWidgets
 from qfluentwidgets import (FluentIcon, ComboBoxSettingCard, SwitchSettingCard)
 from backend.config import config, tr, HARDWARD_ACCELERATION_OPTION
@@ -40,6 +41,10 @@ class SettingInterface(QtWidgets.QVBoxLayout):
             texts=[list(tr['SubtitleDetectMode'].values())[i] for i,_ in enumerate(config.subtitleDetectMode.validator.options)],
         )
         self.addWidget(self.subtitle_detect_model_combo)
+        def detect_visibility(*args):
+            self.subtitle_detect_model_combo.setVisible(config.inpaintMode.value.value!="sttn-auto")
+        config.inpaintMode.valueChanged.connect(detect_visibility)
+        detect_visibility()
 
         # 是否启用硬件加速
         self.hardware_acceleration = SwitchSettingCard(

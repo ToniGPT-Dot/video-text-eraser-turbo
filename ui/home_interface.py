@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 import cv2
 import threading
 import multiprocessing
@@ -11,7 +12,6 @@ from qfluentwidgets import (PushButton, CardWidget, TextEdit, FluentIcon)
 from ui.setting_interface import SettingInterface
 from ui.component.video_display_component import VideoDisplayComponent
 from ui.component.task_list_component import TaskListComponent, TaskStatus, TaskOptions
-from ui.icon.my_fluent_icon import MyFluentIcon
 from backend.config import config, tr
 from backend.tools.constant import InpaintMode
 from backend.tools.subtitle_remover_remote_call import SubtitleRemoverRemoteCall
@@ -96,6 +96,9 @@ class HomeInterface(QWidget):
         output_container = CardWidget(self)
         output_layout = QVBoxLayout()
         output_layout.setContentsMargins(0, 0, 0, 0)
+        self.live=QtWidgets.QLabel("M4 V5 · Select the strip containing white outlined subtitles")
+        self.live.setWordWrap(True)
+        output_layout.addWidget(self.live)
         output_layout.addWidget(self.output_text)
         output_container.setLayout(output_layout)
         left_layout.addWidget(output_container)
@@ -141,7 +144,7 @@ class HomeInterface(QWidget):
         button_layout.addWidget(self.run_button)
         
         self.stop_button = PushButton(tr['SubtitleExtractorGUI']['Stop'], self)
-        self.stop_button.setIcon(MyFluentIcon.Stop)
+        self.stop_button.setIcon(FluentIcon.CANCEL)
         self.stop_button.setVisible(False)
         self.stop_button.clicked.connect(self.stop_button_clicked)
         
@@ -430,6 +433,7 @@ class HomeInterface(QWidget):
         except Exception as e:
             traceback.print_exc()
             SubtitleRemoverRemoteCall.remote_call_catch_error(queue, e)
+            raise
         finally:
             if sr:
                 sr.isFinished = True
@@ -501,6 +505,7 @@ class HomeInterface(QWidget):
             
             # 检查是否完成
             if isFinished:
+                self.live.setText("Completed")
                 self.processing_finished()
         except Exception as e:
             # 捕获任何异常，防止崩溃
@@ -517,6 +522,12 @@ class HomeInterface(QWidget):
         """
         # 将所有参数转换为字符串并用空格连接
         text = ' '.join(str(arg) for arg in args).rstrip()
+        if text.startswith('@V5 '):
+            self.live.setText(text[4:])
+            print(text,flush=True)
+            return
+        if 'Finished' in text or 'Output saved' in text:self.live.setText("Completed")
+        if 'Error' in text:self.live.setText("Error · check log")
         timestamp = datetime.now().strftime('%H:%M:%S')
         # 转义HTML特殊字符
         escaped = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
