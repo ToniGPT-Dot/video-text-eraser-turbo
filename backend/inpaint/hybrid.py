@@ -61,13 +61,15 @@ def signature(im,area):
 # Keep samples on both sides of each frame. Captioned samples are useful on
 # vertical pans because the covered patch moves out from under the letters.
 class Sample:
-    __slots__=('n','image','g','small','box','sig')
+    __slots__=('n','image','g','small','box','sig','color_cast')
     def __init__(self,n,image,m,area):
         self.n=n; self.image=image
         self.g=gray(image)
         self.small=cv.resize(self.g,None,fx=1/3,fy=1/3,interpolation=cv.INTER_AREA)
         self.box=cv.boundingRect(m) if m is not None else None
         self.sig=signature(image,area)
+        blue, green, red, _ = cv.mean(self.sig)
+        self.color_cast = (blue - green, red - green)
 
 class Bank:
     def __init__(self,path,top,bottom,area,fps):
@@ -103,6 +105,10 @@ class Bank:
         for ref in self.samples:
             d=abs(ref.n-n)
             if d>self.limit or d==0:continue
+            # A large hue shift in visible context can indicate a shot cut.
+            # Optical flow alone can still align repeated edges across that cut.
+            if max(abs(a - b) for a, b in zip(target.color_cast, ref.color_cast)) > 18:
+                continue
             if ref.box is None:
                 score=cv.norm(target.sig,ref.sig,cv.NORM_L1)/ref.sig.size+d*.009
                 candidates.append((score,ref))
