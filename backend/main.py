@@ -552,16 +552,40 @@ class SubtitleRemover:
     # ------------------------------------------------------------------
 
     def merge_audio_to_video(self) -> None:
-        """Extract the source audio track and mux it into the output video."""
-        ffmpeg=FFmpegCLI.instance().ffmpeg_path
-        dest=Path(self.video_out_path)
-        with tempfile.TemporaryDirectory(dir=str(dest.parent)) as tmp:
-            out=Path(tmp)/"video.mp4"
-            cmd=[ffmpeg,"-loglevel","error","-y","-i",self.video_temp_file.name,"-i",self.video_path,"-map","0:v:0","-map","1:a?","-c","copy",str(out)]
-            subprocess.run(cmd,check=True,timeout=600)
-            os.replace(out,dest)
-        self.is_successful_merged=True
-        return
+        """Export the video atomically, retaining audio that MP4 can carry."""
+        ffmpeg = FFmpegCLI.instance().ffmpeg_path
+        destination = Path(self.video_out_path)
+        with tempfile.TemporaryDirectory(dir=destination.parent) as temp_dir:
+            output = Path(temp_dir) / "video.mp4"
+            command = [
+                ffmpeg, "-loglevel", "error", "-y",
+                "-i", self.video_temp_file.name, "-i", self.video_path,
+                "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "copy",
+            ]
+
+            result = subprocess.run(
+                [*command, "-c:a", "copy", str(output)],
+                capture_output=True,
+                text=True,
+                timeout=600,
+            )
+            copy_error = result.stderr.lower()
+            if result.returncode and (
+                "could not find tag for codec" in copy_error
+                or ("codec" in copy_error and "not supported in container" in copy_error)
+            ):
+                self.append_output("The source audio format is incompatible with MP4. Converting audio to AAC.")
+                result = subprocess.run(
+                    [*command, "-c:a", "aac", "-b:a", "256k", str(output)],
+                    capture_output=True,
+                    text=True,
+                    timeout=600,
+                )
+
+            if result.returncode:
+                raise RuntimeError(f"FFmpeg could not mux the output: {result.stderr.strip()}")
+            os.replace(output, destination)
+        self.is_successful_merged = True
 
     def _remove_temp_file(self) -> None:
         # The picture path never reaches _finalize_merge, so close the handle
