@@ -15,6 +15,8 @@ Each time is one end-to-end CPU run on a MacBook Pro M4. Both apps used the same
 
 Mean absolute RGB error is measured within the selected rectangle against the decoded clean reference on captioned frames (222 for the landscape and 108 for the motion scene), on a 0–255 scale. Lower is better for that scene. See the [landscape measurements](results.json) and [motion measurements](motion-results.json).
 
+The [desktop MPS export test](MPS.md) documents a separate functional check on an M4.
+
 ## Try the included demo
 
 From the repository root, after installing the dependencies in the [quick start](../../README.md#try-turbo-v5-on-apple-silicon):
