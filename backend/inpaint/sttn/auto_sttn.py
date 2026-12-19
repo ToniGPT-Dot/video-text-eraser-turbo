@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """
 Spatial-Temporal Transformer Networks
 """
@@ -138,6 +139,8 @@ class Attention(nn.Module):
     """
 
     def forward(self, query, key, value):
+        if query.device.type=="cpu" and hasattr(F,"scaled_dot_product_attention"):
+            return F.scaled_dot_product_attention(query[:,None],key[:,None],value[:,None])[:,0],None
         scores = torch.matmul(query, key.transpose(-2, -1)
                               ) / math.sqrt(query.size(-1))
         p_attn = F.softmax(scores, dim=-1)
