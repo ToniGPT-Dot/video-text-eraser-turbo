@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """Subtitle removal pipeline orchestrator.
 
 Detects hard-coded subtitle text in a video (or picture), erases it with the
@@ -88,6 +89,19 @@ class SubtitleRemover:
         self.frame_count = max(0, int(self.video_cap.get(cv2.CAP_PROP_FRAME_COUNT) + 0.5))
         raw_fps = self.video_cap.get(cv2.CAP_PROP_FPS)
         self.fps = raw_fps if raw_fps and raw_fps > 0 and raw_fps == raw_fps else 25.0
+        # MOV edit lists can leave a partial last frame. Check real frame timestamps
+        # before replacing an imprecise average with the nominal constant rate.
+        if str(vd_path).lower().endswith('.mov') and shutil.which('ffprobe'):
+            try:
+                from fractions import Fraction
+                import json
+                info=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=r_frame_rate,duration:packet=pts_time','-of','json',str(vd_path)],timeout=15))
+                rate=float(Fraction(info['streams'][0]['r_frame_rate']))
+                pts=sorted(float(x['pts_time']) for x in info['packets'] if 0 <= float(x['pts_time']) < float(info['streams'][0]['duration']))
+                if len(pts)>2 and abs(rate-self.fps)<0.2 and all(abs((t-pts[0])*rate-i)<0.08 for i,t in enumerate(pts)):
+                    self.fps=rate; self.frame_count=len(pts)
+            except Exception:
+                pass
         self.frame_width = int(self.video_cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.frame_height = int(self.video_cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.size = (self.frame_width, self.frame_height)
@@ -131,6 +145,8 @@ class SubtitleRemover:
             if accelerator.has_cuda() or accelerator.has_mps()
             else torch.device("cpu")
         )
+        print("M4 Turbo LaMa:",device,flush=True)
+        if device.type=="cpu": torch.set_num_threads(8)
         return LamaInpaint(device, model_path)
 
     @cached_property
@@ -167,7 +183,7 @@ class SubtitleRemover:
     def update_progress(self, tbar, increment: int) -> None:
         tbar.update(increment)
         self.progress_remover = int(tbar.n / tbar.total * 100) if tbar.total else 0
-        self.progress_total = self.progress_remover
+        self.progress_total = min(99,self.progress_remover)
         self.notify_progress_listeners()
 
     def _preview_masked(self, frame: np.ndarray, mask: np.ndarray, comp: np.ndarray) -> None:
@@ -280,7 +296,12 @@ class SubtitleRemover:
         if mode == InpaintMode.PROPAINTER:
             self._run_propainter(tbar)
         elif mode == InpaintMode.STTN_AUTO:
-            self._run_sttn_auto(tbar)
+            if len(self.sub_areas)==1 and 0 < self.sub_areas[0][1]-self.sub_areas[0][0] <= self.frame_height*.28:
+                from backend.inpaint.hybrid import process
+                process(self,tbar)
+            else:
+                self.append_output("Select a narrow subtitle strip for Hybrid. Using standard Smart Erase.")
+                self._run_sttn_auto(tbar)
         elif mode == InpaintMode.STTN_DET:
             self._run_detection_inpaint(tbar, self.sttn_det_inpaint)
         elif mode == InpaintMode.LAMA:
@@ -307,6 +328,7 @@ class SubtitleRemover:
             tr["Main"]["SubtitleRemoverModel"].format(f"{model_name} ({device_name})")
         )
 
+        if mode == InpaintMode.STTN_AUTO: return
         providers = ", ".join(accelerator.onnx_providers)
         providers_text = f" ({providers})" if providers else ""
         detect_mode = config.subtitleDetectMode.value
@@ -415,9 +437,9 @@ class SubtitleRemover:
                     remaining -= 1
                     batch.append(frame)
                 inpainted_frames = model(batch, mask)
-                for original, inpainted in zip(batch, inpainted_frames):
+                for idx,(original, inpainted) in enumerate(zip(batch, inpainted_frames)):
                     self.video_writer.write(inpainted)
-                    self._preview_masked(original, mask, inpainted)
+                    if idx%6==0: self._preview_masked(original, mask, inpainted)
                 self.update_progress(tbar, increment=len(batch))
                 batch = []
                 if eof or remaining <= 0:
@@ -531,63 +553,15 @@ class SubtitleRemover:
 
     def merge_audio_to_video(self) -> None:
         """Extract the source audio track and mux it into the output video."""
-        audio_temp = tempfile.NamedTemporaryFile(suffix=".aac", delete=False)
-        ffmpeg = FFmpegCLI.instance().ffmpeg_path
-        use_shell = os.name == "nt"
-
-        extract_cmd = [
-            ffmpeg, "-y", "-i", self.video_path,
-            "-acodec", "copy", "-vn", "-loglevel", "error", audio_temp.name,
-        ]
-        try:
-            subprocess.check_output(
-                extract_cmd, stdin=subprocess.DEVNULL, shell=use_shell, timeout=600
-            )
-        except Exception as e:
-            traceback.print_exc()
-            self.append_output(tr["Main"]["FailToExtractAudio"].format(str(e)))
-            self._finalize_merge(audio_temp)
-            return
-
-        if os.path.exists(self.video_temp_file.name):
-            merge_cmd = [
-                ffmpeg, "-y", "-i", self.video_temp_file.name, "-i", audio_temp.name,
-                "-vcodec", "copy", "-acodec", "copy",
-                "-loglevel", "error", self.video_out_path,
-            ]
-            try:
-                subprocess.check_output(
-                    merge_cmd, stdin=subprocess.DEVNULL, shell=use_shell, timeout=600
-                )
-            except Exception as e:
-                traceback.print_exc()
-                self.append_output(tr["Main"]["FailToMergeAudio"].format(str(e)))
-                self._finalize_merge(audio_temp)
-                return
-
-        self.is_successful_merged = True
-        self._finalize_merge(audio_temp)
-
-    def _finalize_merge(self, audio_temp) -> None:
-        """If muxing failed, ship the silent video rather than nothing."""
-        audio_temp.close()
-        # delete=False means close() leaves the .aac on disk; remove it on every
-        # path (success and both failure returns) or it leaks into the temp dir.
-        if os.path.exists(audio_temp.name):
-            try:
-                os.remove(audio_temp.name)
-            except Exception:
-                pass
-        if not self.is_successful_merged:
-            try:
-                shutil.copy2(self.video_temp_file.name, self.video_out_path)
-            except IOError as e:
-                self.append_output(
-                    tr["Main"]["CopyFileFailed"].format(
-                        self.video_temp_file.name, self.video_out_path, str(e)
-                    )
-                )
-        self.video_temp_file.close()
+        ffmpeg=FFmpegCLI.instance().ffmpeg_path
+        dest=Path(self.video_out_path)
+        with tempfile.TemporaryDirectory(dir=str(dest.parent)) as tmp:
+            out=Path(tmp)/"video.mp4"
+            cmd=[ffmpeg,"-loglevel","error","-y","-i",self.video_temp_file.name,"-i",self.video_path,"-map","0:v:0","-map","1:a?","-c","copy",str(out)]
+            subprocess.run(cmd,check=True,timeout=600)
+            os.replace(out,dest)
+        self.is_successful_merged=True
+        return
 
     def _remove_temp_file(self) -> None:
         # The picture path never reaches _finalize_merge, so close the handle
