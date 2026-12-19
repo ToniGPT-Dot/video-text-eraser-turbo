@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 import os
 from pathlib import Path
 from enum import Enum, unique
@@ -45,7 +46,7 @@ class Task:
         if self.is_image:
             output_path = os.path.abspath(os.path.join(save_directory, f'{Path(self.path).stem}_no_sub.png'))
         else:
-            output_path = os.path.abspath(os.path.join(save_directory, f'{Path(self.path).stem}_no_sub.mp4'))
+            output_path = os.path.abspath(os.path.join(save_directory, f'{Path(self.path).stem}_M4_V5.mp4'))
         return output_path
 
     @output_path.setter
