@@ -1,19 +1,31 @@
 # Turbo V5 subtitle-removal benchmark
 
-[Watch the eight-second comparison](upstream-vs-turbo-v5.mp4). The four views show the subtitled input, the clean ground truth, the original app's output and the Turbo V5 output. The scene and its subtitles were generated for this benchmark.
+The clips are synthetic. Each comparison video shows the same four views: the subtitled input, the clean ground truth, the original app's output and the Turbo V5 output.
 
-| Version | End-to-end time | Throughput | Subtitle-region RGB MAE |
-| --- | ---: | ---: | ---: |
-| Video Text Eraser 1.4.0, installed baseline | 172.52 s | 1.39 fps | 3.94 |
-| Turbo V5 | 60.67 s | 3.96 fps | 3.54 |
+| Scene | Frames | Original | Turbo V5 | Speedup | RGB MAE, original → V5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Scrolling landscape](upstream-vs-turbo-v5.mp4) | 240 | 172.52 s | 60.67 s | 2.84× | 3.94 → 3.54 |
+| [Moving foreground and hard cut](motion-comparison.mp4) | 120 | 86.45 s | 62.85 s | 1.38× | 6.94 → 7.41 |
 
-Turbo V5 processed this clip **2.84× as fast** and had about **10% lower mean absolute pixel error** in the subtitle region. This is one CPU comparison on a MacBook Pro M4. PyTorch MPS was unavailable in the test session. Results depend on the scene, model backend and selected region.
+The Turbo pipeline reduced subtitle-region error by about 10% on the scrolling landscape. On the moving foreground and hard cut, it ran faster with about 7% higher region error. Inspect motion edges and cuts when evaluating a new clip.
 
-Both runs used the same 240-frame 1280 × 720, 30 fps silent input, the `sttn-auto` option, FFmpeg 8.1 and the same rectangle (`610 665 350 930`, in `ymin ymax xmin xmax` order). Turbo V5 uses the hybrid algorithm in this mode for narrow subtitle regions. Wall time includes startup, decoding, processing and export. The RGB error is averaged over the selected rectangle and the 222 frames that contain captions, using the decoded clean reference and a 0–255 scale. Both outputs contain all 240 frames.
+Each time is one end-to-end CPU run on a MacBook Pro M4. Both apps used the same clip, 1280 × 720 at 30 fps, FFmpeg 8.1 and the same rectangle (`610 665 350 930`, in `ymin ymax xmin xmax` order). Both commands used `sttn-auto`; the fork uses its hybrid pipeline for a narrow selection in that mode. The comparison is against the installed Video Text Eraser 1.4.0 baseline. PyTorch MPS was unavailable in the test session. Wall time includes startup, decoding, processing and export. Every export contains all the expected frames.
 
-## Run the comparison
+Mean absolute RGB error is measured within the selected rectangle against the decoded clean reference on captioned frames (222 for the landscape and 108 for the motion scene), on a 0–255 scale. Lower is better for that scene. See the [landscape measurements](results.json) and [motion measurements](motion-results.json).
 
-Set up the two checkouts following their dependency instructions and ensure `ffmpeg` is on PATH. The original source is [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser). The common input and the clean reference are in this directory. Set `benchmark_dir` to its absolute path.
+## Try the included demo
+
+From the repository root, after installing the dependencies in the [quick start](../../README.md#try-turbo-v5-on-apple-silicon):
+
+```sh
+.venv/bin/python docs/benchmark/try_demo.py
+```
+
+The script reports the rendering backend and verifies that the output has 240 readable frames with the expected resolution and frame rate.
+
+## Reproduce both comparisons
+
+Set up the two checkouts following their dependency instructions and ensure `ffmpeg` is on PATH. The original source is [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser). Set `benchmark_dir` to the absolute path of this directory in the Turbo checkout.
 
 From the original repository root, using its virtual environment:
 
@@ -32,4 +44,10 @@ From the Turbo V5 repository root, using its virtual environment:
 .venv/bin/python "$benchmark_dir/compare_fixture.py"
 ```
 
-Use [make_fixture.py](make_fixture.py) if you want to regenerate the two fixture videos.
+For the moving foreground test, repeat both commands with `motion-input.mp4` as the input and write to `motion-base.mp4` / `motion-base.log` and `motion-v5.mp4` / `motion-v5.log`. Then run:
+
+```sh
+.venv/bin/python "$benchmark_dir/compare_fixture.py" --scene motion
+```
+
+The [landscape generator](make_fixture.py) and [motion generator](make_motion_fixture.py) recreate the original fixtures.
