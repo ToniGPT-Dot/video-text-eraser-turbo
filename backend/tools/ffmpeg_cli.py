@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """Locates a working FFmpeg binary for the current platform.
 
 Resolution order: a binary that actually runs on this machine wins —
@@ -77,6 +78,6 @@ class FFmpegCLI:
             binary = os.path.join(BASE_DIR, "ffmpeg", "linux_x64", "ffmpeg")
         else:
             binary = os.path.join(BASE_DIR, "ffmpeg", "macos", "ffmpeg")
-        if os.path.exists(binary):
-            os.chmod(binary, stat.S_IRWXU | stat.S_IRWXG | stat.S_IRWXO)
+        if os.path.exists(binary) and not os.access(binary,os.X_OK):
+            os.chmod(binary, os.stat(binary).st_mode | stat.S_IXUSR)
         return binary

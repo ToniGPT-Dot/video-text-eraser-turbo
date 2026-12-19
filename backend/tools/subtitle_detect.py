@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 """Subtitle text-box detection across video frames using PaddleOCR."""
 
 import sys
@@ -76,12 +77,31 @@ class SubtitleDetect:
     def detect_subtitle(self, img) -> List[Box]:
         """Run text detection on one frame, keeping boxes inside the user areas."""
         detected: List[Box] = []
+        x0=y0=0
+        if self.sub_areas:
+            h,w=img.shape[:2]
+            y0=max(0,int(min(a[0] for a in self.sub_areas))-40)
+            y1=min(h,int(max(a[1] for a in self.sub_areas))+40)
+            x0=max(0,int(min(a[2] for a in self.sub_areas))-40)
+            x1=min(w,int(max(a[3] for a in self.sub_areas))+40)
+            if x1<=x0 or y1<=y0: return []
+            img=img[y0:y1,x0:x1].copy()
         for res in self.text_detector.predict(img):
             polys = res["dt_polys"]
             if polys is None or len(polys) == 0:
                 continue
             boxes = get_coordinates(polys.tolist())
-            detected.extend(self._filter_by_areas(boxes))
+            for l,r,t,b in boxes:
+                l,r,t,b=l+x0,r+x0,t+y0,b+y0
+                if not self.sub_areas:
+                    detected.append((l,r,t,b))
+                    continue
+                for top,bottom,left,right in self.sub_areas:
+                    if left <= (l+r)/2 <= right and top <= (t+b)/2 <= bottom:
+                        region=(max(l,left),min(r,right),max(t,top),min(b,bottom))
+                        if region[1]>region[0] and region[3]>region[2]:
+                            detected.append(region)
+                        break
         return detected
 
     def _filter_by_areas(self, boxes: List[Box]) -> List[Box]:
@@ -116,6 +136,8 @@ class SubtitleDetect:
             sub_remover.append_output(tr["Main"]["ProcessingStartFindingSubtitles"])
 
         ab_sections = sub_remover.ab_sections if sub_remover else None
+        from .parallel_ocr import Pool
+        pool=Pool(self) if frame_count>=240 and self.sub_areas else None
         sampled: FrameBoxes = {}
         frame_no = 0
         # detect_subtitle runs PaddleOCR, which can raise mid-scan (OOM, a corrupt
@@ -130,13 +152,18 @@ class SubtitleDetect:
                     tbar.update(1)
                     continue
                 if (frame_no - 1) % self.sample_step == 0:
-                    boxes = self.detect_subtitle(frame)
-                    if boxes:
-                        sampled[frame_no] = boxes
+                    if pool:
+                        pool.put(frame_no,frame,sampled)
+                    else:
+                        boxes = self.detect_subtitle(frame)
+                        if boxes: sampled[frame_no] = boxes
                 tbar.update(1)
                 if sub_remover:
                     sub_remover.progress_total = (100 * frame_no / frame_count) // 2
+            if pool:
+                while pool.jobs: pool.take(sampled)
         finally:
+            if pool: pool.close()
             video_cap.release()
             tbar.close()
 

@@ -1,3 +1,4 @@
+# Modified for the Video Text Eraser Turbo V5 fork.
 import queue
 import subprocess
 import threading
@@ -57,8 +58,12 @@ class FFmpegVideoWriter:
 
     def __init__(self, output_path, fps, size):
         w, h = size
+        import platform,shutil
+        binary=None
+        if platform.system()=="Darwin" and platform.machine()=="arm64":
+            binary=shutil.which("ffmpeg")
         cmd = [
-            FFmpegCLI.instance().ffmpeg_path,
+            binary or FFmpegCLI.instance().ffmpeg_path,
             '-y',
             '-f', 'rawvideo',
             '-vcodec', 'rawvideo',
@@ -68,8 +73,8 @@ class FFmpegVideoWriter:
             '-i', '-',
             '-c:v', 'libx264',
             '-pix_fmt', 'yuv420p',
-            '-crf', '18',
-            '-preset', 'fast',
+            '-crf', '14',
+            '-preset', 'veryfast',
             '-loglevel', 'error',
             output_path
         ]
@@ -87,9 +92,9 @@ class FFmpegVideoWriter:
         if self._process.stdin is None:
             return
         try:
-            self._process.stdin.write(frame.tobytes())
-        except BrokenPipeError:
-            pass
+            self._process.stdin.write(memoryview(np.ascontiguousarray(frame)))
+        except BrokenPipeError as error:
+            raise RuntimeError("FFmpeg encoder stopped") from error
 
     def release(self):
         """Close the pipe and wait for encoding to finish."""
@@ -99,7 +104,7 @@ class FFmpegVideoWriter:
         except BrokenPipeError:
             pass
         try:
-            self._process.wait(timeout=600)
+            if self._process.wait(timeout=600): raise RuntimeError("FFmpeg export failed")
         except subprocess.TimeoutExpired:
             self._process.terminate()
             self._process.wait(timeout=5)
