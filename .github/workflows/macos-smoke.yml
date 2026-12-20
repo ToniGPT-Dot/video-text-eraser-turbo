@@ -1,0 +1,54 @@
+name: Apple Silicon install and demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/macos-smoke.yml
+      - scripts/setup-macos.sh
+      - requirements.txt
+      - backend/**
+      - docs/benchmark/try_demo.py
+      - docs/benchmark/subtitled-input.mp4
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/macos-smoke.yml
+      - scripts/setup-macos.sh
+      - requirements.txt
+      - backend/**
+      - docs/benchmark/try_demo.py
+      - docs/benchmark/subtitled-input.mp4
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Make FFmpeg available
+        run: command -v ffmpeg || brew install ffmpeg
+
+      - name: Install Turbo V5 in a fresh virtual environment
+        run: bash scripts/setup-macos.sh
+
+      - name: Process the bundled clip and verify all 240 frames
+        shell: bash
+        run: |
+          set -o pipefail
+          .venv/bin/python docs/benchmark/try_demo.py --output "$RUNNER_TEMP/turbo-demo.mp4" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
