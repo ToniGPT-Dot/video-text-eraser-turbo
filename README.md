@@ -19,14 +19,18 @@ Turbo V5 is an Apache 2.0 fork of [sueun-dev/video-text-eraser](https://github.c
 
 ## Try Turbo V5 on Apple Silicon
 
-Use a native ARM64 Python 3.12 environment and make sure `ffmpeg` is on your PATH. With Homebrew, you can get both with `brew install python@3.12 ffmpeg`.
+Open Terminal on an Apple Silicon Mac. If you need Python 3.12 or FFmpeg, install them with Homebrew:
+
+```sh
+brew install python@3.12 ffmpeg
+```
+
+Clone the repository and run the setup script. It checks the Python architecture before installing dependencies into this checkout's `.venv`.
 
 ```sh
 git clone https://github.com/ToniGPT-Dot/video-text-eraser-turbo.git
 cd video-text-eraser-turbo
-python3.12 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
-.venv/bin/python -m pip install -r requirements.txt torch torchvision paddlepaddle
+bash scripts/setup-macos.sh
 ```
 
 From the repository folder, process the included eight-second clip and check the export in one command:
@@ -39,17 +43,19 @@ Open `turbo-demo.mp4` to see the result. The demo checks the output dimensions, 
 
 For the desktop interface, launch `PYTORCH_ENABLE_MPS_FALLBACK=1 .venv/bin/python gui.py` from the same folder. Select English in the settings to see the **STTN Hybrid V5** label.
 
-For your own footage, select one subtitle strip no taller than 28% of the frame. The hybrid mode is tuned for light subtitles with dark outlines. You can [report a problem or share your results](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose) with your Mac model, macOS version, clip resolution and selected mode.
+For your own footage, select one subtitle strip no taller than 28% of the frame. The hybrid mode is tuned for light subtitles with dark outlines.
+
+If the demo runs, paste its three summary lines into a [Turbo V5 test report](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new?template=test-report.md), along with your Mac chip. If setup or export fails, include your macOS version and the command and error that stopped you. The bundled clip lets you report an issue without sharing your own footage.
 
 ## Maintenance and roadmap
 
-Turbo V5 is actively developed. [GitHub Actions](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/actions/workflows/ci.yml) runs the Turbo regression tests on pushes and pull requests to `main`. Releases document measured results and known limitations, and the benchmark clips let other maintainers reproduce both. Recent work includes a reference filter that prevents some color carryover across cuts, audio-preserving MP4 export, and a demo check that validates every frame.
+The [regression tests](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/actions/workflows/ci.yml) run on pushes and pull requests to `main`. The [Apple Silicon installation check](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/actions/workflows/macos-smoke.yml) installs from a fresh checkout and verifies the demo export on macOS ARM64 when the setup or processing code changes. Releases record measured results and known limitations. The benchmark clips and clean references make those comparisons reproducible.
 
 The next priorities are:
 
 - Expand the benchmark to more cut types, subtitle styles, and foreground occlusion. Track both error and throughput as the reconstruction improves.
 - Compare CPU and MPS with the same clips and settings, then add independently reproduced results from other Apple Silicon models as testers report them.
-- Verify installation in a clean environment and use first-run reports to improve the setup instructions.
+- Use first-run reports from other Mac models to improve setup and identify footage that still needs work.
 
 [Contributing and running the tests](CONTRIBUTING.md) · [Share a test run or report a bug](https://github.com/ToniGPT-Dot/video-text-eraser-turbo/issues/new/choose)
 
