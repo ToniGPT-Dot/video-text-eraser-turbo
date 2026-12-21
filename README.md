@@ -17,6 +17,8 @@ Both versions can leave visible traces when an object moves through the subtitle
 
 Turbo V5 is an Apache 2.0 fork of [sueun-dev/video-text-eraser](https://github.com/sueun-dev/video-text-eraser), which builds on [YaoFANGUK/video-subtitle-remover](https://github.com/YaoFANGUK/video-subtitle-remover). See the [license](LICENSE).
 
+**Preparing a new dialogue track?** [CleanDub for macOS](https://github.com/ToniGPT-Dot/CleanDub#install-from-source) uses Turbo V5 for the picture and optionally runs SoundShredder to export separate dialogue, music, effects and a background mix. Try the same landscape clip in its native Mac interface. Existing Turbo users can point CleanDub at their checkout and Python environment using `engines.json`.
+
 ## Try Turbo V5 on Apple Silicon
 
 Open Terminal on an Apple Silicon Mac. If you need Python 3.12 or FFmpeg, install them with Homebrew:
